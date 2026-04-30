@@ -1,0 +1,2166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vibe Code Checker — AI代码体检中心</title>
+<style>
+/* ===== Reset & Base ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e17; --bg2:#111827; --bg3:#1a2332; --card:#15202b;
+  --primary:#00b4d8; --primary2:#0096c7; --accent:#48cae4;
+  --green:#2ecc71; --yellow:#f1c40f; --orange:#e67e22; --red:#e74c3c;
+  --text:#e0e6ed; --text2:#94a3b8; --text3:#64748b;
+  --border:#1e3a4d; --shadow:0 4px 24px rgba(0,180,216,0.08);
+  --font-ui:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono','Fira Code','Cascadia Code',monospace;
+  --radius:12px; --radius-sm:8px;
+}
+::selection{background:rgba(0,180,216,0.3);color:#fff}
+body{
+  font-family:var(--font-ui);background:var(--bg);color:var(--text);
+  min-height:100vh;line-height:1.6;
+  background-image:
+    radial-gradient(ellipse at 20% 20%, rgba(0,180,216,0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 80%, rgba(72,202,228,0.04) 0%, transparent 50%);
+}
+
+/* ===== Header ===== */
+header{
+  background:linear-gradient(135deg, var(--bg2) 0%, var(--bg3) 100%);
+  border-bottom:1px solid var(--border);
+  padding:16px 32px; display:flex; align-items:center; gap:16px;
+  box-shadow:var(--shadow);
+}
+.logo-icon{
+  width:44px;height:44px;border-radius:12px;
+  background:linear-gradient(135deg,var(--primary),var(--primary2));
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;color:#fff; box-shadow:0 0 20px rgba(0,180,216,0.3);
+}
+.logo-text h1{font-size:20px;font-weight:700;letter-spacing:-0.5px}
+.logo-text span{font-size:12px;color:var(--text2)}
+.header-right{
+  margin-left:auto;display:flex;align-items:center;gap:12px;
+}
+.status-dot{
+  width:10px;height:10px;border-radius:50%;background:var(--green);
+  animation:pulse-dot 2s infinite; box-shadow:0 0 8px var(--green);
+}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:0.4}}
+.status-text{font-size:12px;color:var(--green);font-weight:600;text-transform:uppercase;letter-spacing:1px}
+.ecg-line{
+  display:flex;align-items:flex-end;gap:2px;height:20px;
+}
+.ecg-line span{
+  width:3px;background:var(--accent);border-radius:2px;
+  animation:ecg 1.2s ease-in-out infinite;
+}
+.ecg-line span:nth-child(1){height:40%;animation-delay:0s}
+.ecg-line span:nth-child(2){height:60%;animation-delay:0.1s}
+.ecg-line span:nth-child(3){height:30%;animation-delay:0.2s}
+.ecg-line span:nth-child(4){height:80%;animation-delay:0.3s}
+.ecg-line span:nth-child(5){height:100%;animation-delay:0.4s}
+.ecg-line span:nth-child(6){height:50%;animation-delay:0.5s}
+.ecg-line span:nth-child(7){height:70%;animation-delay:0.6s}
+.ecg-line span:nth-child(8){height:20%;animation-delay:0.7s}
+@keyframes ecg{0%,100%{opacity:0.6}50%{opacity:1}}
+
+/* ===== Layout ===== */
+main{
+  max-width:1400px;margin:0 auto;padding:24px;
+  display:grid;grid-template-columns:1fr 1fr;gap:24px;
+}
+@media(max-width:1100px){main{grid-template-columns:1fr}}
+
+/* ===== Cards ===== */
+.card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--radius);padding:24px;
+  box-shadow:var(--shadow);backdrop-filter:blur(4px);
+}
+.card-header{
+  display:flex;align-items:center;gap:10px;margin-bottom:16px;
+  padding-bottom:12px;border-bottom:1px solid var(--border);
+}
+.card-header .icon{font-size:20px}
+.card-header h2{font-size:15px;font-weight:600;letter-spacing:-0.3px}
+.card-header .badge{
+  margin-left:auto;font-size:11px;padding:3px 10px;border-radius:20px;
+  font-weight:600;letter-spacing:0.5px;
+}
+.badge-free{background:rgba(46,204,113,0.15);color:var(--green)}
+.badge-pro{background:rgba(0,180,216,0.15);color:var(--primary)}
+
+/* ===== Input Area ===== */
+.input-wrapper{
+  position:relative;display:flex;gap:0;border:1px solid var(--border);
+  border-radius:var(--radius-sm);overflow:hidden;
+  background:var(--bg);
+}
+.input-wrapper:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,180,216,0.1)}
+.line-numbers{
+  padding:12px 0;background:rgba(0,0,0,0.3);color:var(--text3);
+  font-family:var(--font-mono);font-size:13px;line-height:1.6;
+  text-align:right;user-select:none;overflow:hidden;
+  min-width:44px;border-right:1px solid var(--border);
+}
+.line-numbers span{display:block;padding:0 10px}
+textarea#codeInput{
+  flex:1;padding:12px 16px;background:transparent;color:var(--text);
+  font-family:var(--font-mono);font-size:13px;line-height:1.6;
+  border:none;outline:none;resize:vertical;min-height:280px;
+  tab-size:2;word-break:break-all;
+}
+textarea#codeInput::placeholder{color:var(--text3)}
+.char-count{font-size:11px;color:var(--text3);text-align:right;margin-top:6px}
+.char-count .warn{color:var(--orange)}
+.char-count .limit{color:var(--red)}
+
+/* ===== Buttons ===== */
+.btn-row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn{
+  padding:10px 20px;border-radius:var(--radius-sm);font-family:var(--font-ui);
+  font-size:13px;font-weight:600;cursor:pointer;border:none;
+  transition:all .2s;letter-spacing:-0.2px;
+}
+.btn:active{transform:scale(0.97)}
+.btn-primary{
+  background:linear-gradient(135deg,var(--primary),var(--primary2));
+  color:#fff;box-shadow:0 4px 12px rgba(0,180,216,0.3);
+}
+.btn-primary:hover{box-shadow:0 6px 20px rgba(0,180,216,0.45);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+.btn-secondary{
+  background:transparent;color:var(--accent);border:1px solid var(--accent);
+}
+.btn-secondary:hover{background:rgba(72,202,228,0.1)}
+.btn-ghost{
+  background:var(--bg3);color:var(--text2);
+}
+.btn-ghost:hover{color:var(--text)}
+.btn-danger{
+  background:rgba(231,76,60,0.15);color:var(--red);border:1px solid rgba(231,76,60,0.3);
+}
+.btn-danger:hover{background:rgba(231,76,60,0.25)}
+
+/* ===== Scanning Animation ===== */
+.scan-overlay{
+  display:none;position:absolute;inset:0;background:rgba(0,180,216,0.05);
+  border-radius:var(--radius-sm);pointer-events:none;overflow:hidden;
+}
+.scan-overlay.active{display:block}
+.scan-line{
+  position:absolute;left:0;width:100%;height:2px;
+  background:linear-gradient(90deg,transparent,var(--primary),transparent);
+  animation:scan-down 1.5s ease-in-out infinite;
+  box-shadow:0 0 20px rgba(0,180,216,0.5);
+}
+@keyframes scan-down{0%{top:0}100%{top:100%}}
+
+/* ===== Results ===== */
+.results-panel{grid-column:1/-1;display:none;}
+.results-panel.visible{display:block;animation:fadeUp .4s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.score-grid{
+  display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:center;
+  margin-bottom:24px;
+}
+@media(max-width:700px){.score-grid{grid-template-columns:1fr}}
+
+/* Gauge */
+.gauge-container{text-align:center}
+.gauge{position:relative;width:160px;height:160px;margin:0 auto}
+.gauge canvas{width:100%;height:100%}
+.gauge-value{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+}
+.gauge-value .score{font-size:42px;font-weight:800;letter-spacing:-2px;line-height:1}
+.gauge-value .label{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:1px}
+.score-msg{font-size:14px;font-weight:600;margin-top:8px}
+
+/* Status breakdown */
+.status-cards{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;
+}
+.stat-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:16px;text-align:center;
+}
+.stat-card .val{font-size:28px;font-weight:700;letter-spacing:-1px}
+.stat-card .lbl{font-size:11px;color:var(--text2);margin-top:4px;text-transform:uppercase}
+.stat-card.hallu .val{color:var(--red)}
+.stat-card.security .val{color:var(--orange)}
+.stat-card.style .val{color:var(--yellow)}
+.stat-card.ok .val{color:var(--green)}
+
+/* Radar Chart */
+.radar-section{margin-top:24px}
+.radar-wrapper{display:flex;justify-content:center;padding:8px 0}
+.radar-wrapper canvas{max-width:360px;max-height:360px}
+
+/* Issue List */
+.issues-section{margin-top:24px}
+.issue-list{list-style:none;display:flex;flex-direction:column;gap:8px}
+.issue-item{
+  display:flex;align-items:flex-start;gap:12px;
+  padding:12px 16px;background:var(--bg2);border-radius:var(--radius-sm);
+  border-left:3px solid transparent;
+}
+.issue-item.severity-high{border-left-color:var(--red)}
+.issue-item.severity-medium{border-left-color:var(--orange)}
+.issue-item.severity-low{border-left-color:var(--yellow)}
+.issue-item.severity-info{border-left-color:var(--primary)}
+.issue-icon{font-size:18px;flex-shrink:0}
+.issue-body{flex:1}
+.issue-body .title{font-size:13px;font-weight:600}
+.issue-body .desc{font-size:12px;color:var(--text2);margin-top:2px}
+.issue-body .location{font-size:11px;color:var(--text3);margin-top:2px;font-family:var(--font-mono)}
+.issue-tag{
+  font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600;
+  text-transform:uppercase;flex-shrink:0;
+}
+.tag-hallu{background:rgba(231,76,60,0.15);color:var(--red)}
+.tag-security{background:rgba(230,126,34,0.15);color:var(--orange)}
+.tag-style{background:rgba(241,196,15,0.15);color:var(--yellow)}
+.tag-ok{background:rgba(46,204,113,0.15);color:var(--green)}
+
+/* Section tabs */
+.section-tabs{display:flex;gap:0;margin-bottom:16px;border-bottom:2px solid var(--border)}
+.section-tab{
+  padding:10px 20px;font-size:13px;font-weight:600;color:var(--text2);
+  cursor:pointer;border:none;background:none;position:relative;
+  transition:color .2s;font-family:var(--font-ui);
+}
+.section-tab:hover{color:var(--text)}
+.section-tab.active{color:var(--primary)}
+.section-tab.active::after{
+  content:'';position:absolute;bottom:-2px;left:0;width:100%;height:2px;
+  background:var(--primary);border-radius:1px;
+}
+
+/* ===== History ===== */
+.history-card{max-height:600px;display:flex;flex-direction:column}
+.history-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.history-item{
+  display:flex;align-items:center;gap:12px;padding:10px 14px;
+  background:var(--bg2);border-radius:var(--radius-sm);cursor:pointer;
+  border:1px solid transparent;transition:all .2s;
+}
+.history-item:hover{border-color:var(--accent);background:rgba(72,202,228,0.05)}
+.history-item .h-score{
+  width:40px;height:40px;border-radius:8px;display:flex;
+  align-items:center;justify-content:center;font-weight:700;font-size:16px;
+  flex-shrink:0;
+}
+.h-score.good{background:rgba(46,204,113,0.2);color:var(--green)}
+.h-score.warn{background:rgba(241,196,15,0.2);color:var(--yellow)}
+.h-score.bad{background:rgba(231,76,60,0.2);color:var(--red)}
+.history-item .h-info{flex:1;min-width:0}
+.history-item .h-date{font-size:12px;color:var(--text2)}
+.history-item .h-preview{font-size:11px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.history-item .h-delete{
+  background:none;border:none;color:var(--text3);cursor:pointer;padding:4px;
+  font-size:14px;transition:color .2s;
+}
+.history-item .h-delete:hover{color:var(--red)}
+.history-empty{text-align:center;color:var(--text3);padding:32px;font-size:13px}
+
+/* ===== Sample Code ===== */
+.sample-dialog{
+  position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;
+  display:none;align-items:center;justify-content:center;
+  backdrop-filter:blur(4px);
+}
+.sample-dialog.open{display:flex}
+.sample-dialog .dialog-content{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);
+  padding:32px;max-width:500px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.5);
+}
+.sample-dialog h3{font-size:18px;margin-bottom:16px}
+.sample-dialog .sample-option{
+  display:block;width:100%;text-align:left;padding:12px 16px;
+  background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);
+  color:var(--text);font-family:var(--font-ui);font-size:13px;cursor:pointer;
+  margin-bottom:8px;transition:all .2s;
+}
+.sample-dialog .sample-option:hover{border-color:var(--accent);background:rgba(72,202,228,0.08)}
+
+/* ===== Export ===== */
+.export-actions{display:flex;gap:8px;margin-top:16px}
+
+/* ===== Toast ===== */
+.toast{
+  position:fixed;bottom:24px;right:24px;padding:12px 24px;
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  color:var(--text);font-size:13px;z-index:200;
+  box-shadow:0 8px 32px rgba(0,0,0,0.4);
+  animation:toastIn .3s ease;
+}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.toast.success{border-color:var(--green)}
+.toast.error{border-color:var(--red)}
+
+/* ===== Check All overlay ===== */
+.result-tabs{display:flex;gap:8px;margin-bottom:16px}
+
+/* ===== Batch Mode ===== */
+.batch-toggle-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.batch-toggle{
+  display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;
+  color:var(--text2);user-select:none;padding:6px 12px;
+  background:var(--bg2);border:1px solid var(--border);border-radius:20px;
+  transition:all .2s;
+}
+.batch-toggle:hover{border-color:var(--accent)}
+.batch-toggle.active{background:rgba(0,180,216,0.12);border-color:var(--primary);color:var(--primary)}
+.batch-toggle input{display:none}
+.file-tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;display:none}
+.file-tabs.visible{display:flex}
+.file-tab-btn{
+  padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;
+  background:var(--bg2);border:1px solid var(--border);border-radius:6px 6px 0 0;
+  color:var(--text2);transition:all .2s;font-family:var(--font-ui);
+  display:flex;align-items:center;gap:6px;white-space:nowrap;
+}
+.file-tab-btn:hover{border-color:var(--accent);color:var(--text)}
+.file-tab-btn.active{background:var(--card);border-bottom-color:var(--card);color:var(--text);z-index:1}
+.file-tab-btn .tab-close{
+  width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:10px;color:var(--text3);cursor:pointer;font-weight:400;line-height:1;
+  background:transparent;border:none;
+}
+.file-tab-btn .tab-close:hover{color:var(--red);background:rgba(231,76,60,0.15)}
+.textareas-container{display:none}
+.textareas-container.visible{display:block}
+.textarea-panel{display:none}
+.textarea-panel.active{display:block}
+.add-file-btn{
+  padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;
+  background:transparent;border:1px dashed var(--border);border-radius:6px;
+  color:var(--text3);transition:all .2s;font-family:var(--font-ui);
+}
+.add-file-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ===== Batch Results ===== */
+.batch-results-section{margin-top:24px;display:none}
+.batch-results-section.visible{display:block}
+.batch-comparison-table{width:100%;border-collapse:collapse;font-size:13px}
+.batch-comparison-table th{
+  text-align:left;padding:10px 12px;font-size:11px;text-transform:uppercase;
+  color:var(--text2);border-bottom:2px solid var(--border);letter-spacing:0.5px;
+}
+.batch-comparison-table td{
+  padding:10px 12px;border-bottom:1px solid var(--border);color:var(--text);
+}
+.batch-comparison-table tr:hover td{background:rgba(72,202,228,0.04)}
+.batch-score-badge{
+  display:inline-block;padding:3px 10px;border-radius:12px;font-weight:700;font-size:14px;
+}
+.batch-score-good{background:rgba(46,204,113,0.15);color:var(--green)}
+.batch-score-warn{background:rgba(241,196,15,0.15);color:var(--yellow)}
+.batch-score-bad{background:rgba(231,76,60,0.15);color:var(--red)}
+.batch-summary{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;
+  margin-bottom:16px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-icon">🩺</div>
+  <div class="logo-text">
+    <h1>Vibe Code Checker</h1>
+    <span>AI 生成代码体检中心 · 实时监控您的代码健康</span>
+  </div>
+  <div class="header-right">
+    <div class="ecg-line">
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <div class="status-dot"></div>
+    <span class="status-text">系统在线</span>
+  </div>
+</header>
+
+<main>
+  <!-- Left: Input -->
+  <div class="card" style="position:relative">
+    <div class="card-header">
+      <span class="icon">📋</span>
+      <h2>代码粘贴区</h2>
+      <span class="badge badge-free">免费 · 最多1000行</span>
+    </div>
+    <div class="input-wrapper" style="position:relative">
+      <div class="line-numbers" id="lineNumbers"><span>1</span></div>
+      <textarea id="codeInput" placeholder="在此粘贴 AI 生成的代码，或点击「加载示例」查看演示……&#10;&#10;支持：JavaScript / TypeScript / Python / HTML / SQL&#10;检测：幻觉函数 · 未定义引用 · 安全漏洞 · 代码风格 · 一致性分析"></textarea>
+      <div class="scan-overlay" id="scanOverlay">
+        <div class="scan-line"></div>
+      </div>
+    </div>
+    <div class="char-count">
+      <span id="charCount">0</span> 字符 · <span id="lineCount">0</span> 行
+      <span style="margin-left:8px;display:none" id="limitWarn" class="warn">⚠ 已超1000行，将截取前1000行分析</span>
+    </div>
+    <div class="batch-toggle-row">
+      <label class="batch-toggle" id="batchToggleLabel" onclick="toggleBatchMode()">
+        <span>📂 批量检测模式</span>
+      </label>
+      <button class="add-file-btn" id="addFileBtn" style="display:none" onclick="addFileTab()">+ 添加文件</button>
+    </div>
+    <div class="file-tabs" id="fileTabs"></div>
+    <div class="textareas-container" id="textareasContainer">
+      <div class="textarea-panel active" data-file="0" id="textareaPanel0"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnCheck" onclick="runCheck()">
+        🔬 开始体检
+      </button>
+      <button class="btn btn-secondary" onclick="showSampleDialog()">
+        📦 加载示例
+      </button>
+      <button class="btn btn-ghost" id="btnClear" onclick="clearAll()">
+        🗑 清空
+      </button>
+    </div>
+  </div>
+
+  <!-- Right: History -->
+  <div class="card history-card">
+    <div class="card-header">
+      <span class="icon">📊</span>
+      <h2>体检历史</h2>
+      <button class="btn btn-ghost" style="margin-left:auto;font-size:11px;padding:4px 10px" onclick="clearHistory()">清空历史</button>
+    </div>
+    <div class="history-list" id="historyList">
+      <div class="history-empty">暂无体检记录<br>粘贴代码并点击「开始体检」</div>
+    </div>
+  </div>
+
+  <!-- Results Panel (full width) -->
+  <div class="card results-panel" id="resultsPanel">
+    <div class="card-header">
+      <span class="icon">📋</span>
+      <h2 id="resultsTitle">体检报告</h2>
+      <span class="badge badge-pro" id="resultsTime" style="margin-left:auto"></span>
+    </div>
+
+    <!-- Score + Stat Cards -->
+    <div class="score-grid">
+      <div class="gauge-container">
+        <div class="gauge">
+          <canvas id="gaugeCanvas" width="320" height="320"></canvas>
+          <div class="gauge-value">
+            <span class="score" id="scoreVal">--</span>
+            <span class="label">健康指数</span>
+          </div>
+        </div>
+        <div class="score-msg" id="scoreMsg"></div>
+      </div>
+      <div class="status-cards">
+        <div class="stat-card hallu"><div class="val" id="statHallu">0</div><div class="lbl">幻觉风险</div></div>
+        <div class="stat-card security"><div class="val" id="statSecurity">0</div><div class="lbl">安全问题</div></div>
+        <div class="stat-card style"><div class="val" id="statStyle">0</div><div class="lbl">风格问题</div></div>
+        <div class="stat-card ok"><div class="val" id="statOK">0</div><div class="lbl">通过检查</div></div>
+      </div>
+    </div>
+
+    <!-- Radar Chart -->
+    <div class="radar-section" id="radarSection">
+      <h3 style="font-size:13px;color:var(--text2);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">📡 多维能力雷达图</h3>
+      <div class="radar-wrapper">
+        <canvas id="radarCanvas" width="360" height="360"></canvas>
+      </div>
+    </div>
+
+    <!-- Issues -->
+    <div class="issues-section">
+      <h3 style="font-size:13px;color:var(--text2);margin-bottom:12px;text-transform:uppercase;letter-spacing:1px">⚠ 问题详情列表</h3>
+      <div class="result-tabs">
+        <button class="section-tab active" data-filter="all" onclick="filterIssues('all',this)">全部</button>
+        <button class="section-tab" data-filter="hallucination" onclick="filterIssues('hallucination',this)">🧠 幻觉</button>
+        <button class="section-tab" data-filter="security" onclick="filterIssues('security',this)">🔒 安全</button>
+        <button class="section-tab" data-filter="style" onclick="filterIssues('style',this)">🎨 风格</button>
+      </div>
+      <ul class="issue-list" id="issueList"></ul>
+    </div>
+
+    <!-- Export -->
+    <div class="export-actions">
+      <button class="btn btn-secondary btn-sm" onclick="exportReport('json')">⬇ 导出 JSON</button>
+      <button class="btn btn-secondary btn-sm" onclick="exportReport('text')">⬇ 导出 文本</button>
+      <button class="btn btn-secondary btn-sm" onclick="copyReport()">📋 复制报告</button>
+    </div>
+  </div>
+</main>
+
+<!-- Sample Dialog -->
+<div class="sample-dialog" id="sampleDialog">
+  <div class="dialog-content">
+    <h3>📦 选择示例代码</h3>
+    <button class="sample-option" onclick="loadSample('bad-js')">🦠 「高风险」JavaScript — 幻觉函数 + 安全漏洞 + 风格混乱</button>
+    <button class="sample-option" onclick="loadSample('medium-py')">⚠ 「中等」Python — 部分问题</button>
+    <button class="sample-option" onclick="loadSample('good-ts')">✅ 「健康」TypeScript — 规范代码</button>
+    <button class="sample-option" onclick="loadSample('bad-html')">🦠 「高风险」HTML — XSS + 硬编码 + 风格问题</button>
+    <br>
+    <button class="btn btn-ghost" onclick="closeSampleDialog()" style="width:100%;margin-top:8px">取消</button>
+  </div>
+</div>
+
+<div id="toastContainer"></div>
+
+<script>
+// ============================================================
+//  Vibe Code Checker — AI Code Health Scanner
+// ============================================================
+
+// ===== GLOBAL STATE =====
+let currentReport = null;
+let allIssues = [];
+let currentFilter = 'all';
+let batchMode = false;
+let batchFiles = [{ name: '文件 1', code: '' }];
+let activeFileIndex = 0;
+let batchReports = [];
+
+// ===== INIT =====
+document.addEventListener('DOMContentLoaded', () => {
+  renderHistory();
+});
+
+// ===== LINE NUMBERS =====
+const codeInput = document.getElementById('codeInput');
+const lineNumbers = document.getElementById('lineNumbers');
+const charCount = document.getElementById('charCount');
+const lineCount = document.getElementById('lineCount');
+const limitWarn = document.getElementById('limitWarn');
+
+codeInput.addEventListener('input', updateLineNumbers);
+codeInput.addEventListener('scroll', () => {
+  lineNumbers.scrollTop = codeInput.scrollTop;
+});
+
+function updateLineNumbers() {
+  if (batchMode) {
+    updateBatchLineNumbers();
+    return;
+  }
+  const lines = codeInput.value.split('\n');
+  const n = lines.length;
+  lineNumbers.innerHTML = Array.from({length: n}, (_,i) => `<span>${i+1}</span>`).join('');
+  charCount.textContent = codeInput.value.length;
+  lineCount.textContent = n;
+  limitWarn.style.display = n > 1000 ? 'inline' : 'none';
+}
+
+function updateBatchLineNumbers() {
+  const panel = document.getElementById(`textareaPanel${activeFileIndex}`);
+  if (!panel) return;
+  const ta = panel.querySelector('textarea');
+  if (!ta) return;
+  const lines = ta.value.split('\n');
+  const n = lines.length;
+  const lnEl = panel.querySelector('.line-numbers');
+  if (lnEl) lnEl.innerHTML = Array.from({length: n}, (_,i) => `<span>${i+1}</span>`).join('');
+  charCount.textContent = ta.value.length;
+  lineCount.textContent = n;
+  limitWarn.style.display = n > 1000 ? 'inline' : 'none';
+}
+
+// ===== SCANNING ANIMATION =====
+function showScanning() {
+  document.getElementById('scanOverlay').classList.add('active');
+  document.getElementById('btnCheck').disabled = true;
+  document.getElementById('btnCheck').textContent = '⏳ 扫描中...';
+}
+
+function hideScanning() {
+  document.getElementById('scanOverlay').classList.remove('active');
+  document.getElementById('btnCheck').disabled = false;
+  document.getElementById('btnCheck').textContent = '🔬 开始体检';
+}
+
+// ===== BATCH MODE =====
+function toggleBatchMode() {
+  batchMode = !batchMode;
+  const toggle = document.getElementById('batchToggleLabel');
+  const addBtn = document.getElementById('addFileBtn');
+  const fileTabs = document.getElementById('fileTabs');
+  const container = document.getElementById('textareasContainer');
+
+  if (batchMode) {
+    toggle.classList.add('active');
+    addBtn.style.display = 'inline-flex';
+    fileTabs.classList.add('visible');
+    container.classList.add('visible');
+    // Initialize first file
+    if (batchFiles.length === 0 || (batchFiles.length === 1 && !batchFiles[0].code)) {
+      batchFiles = [{ name: '文件 1', code: '' }];
+    }
+    activeFileIndex = 0;
+    renderFileTabs();
+    renderTextareaPanels();
+  } else {
+    toggle.classList.remove('active');
+    addBtn.style.display = 'none';
+    fileTabs.classList.remove('visible');
+    container.classList.remove('visible');
+    activeFileIndex = 0;
+  }
+  updateLineNumbers();
+}
+
+function addFileTab() {
+  const newIndex = batchFiles.length;
+  batchFiles.push({ name: `文件 ${newIndex + 1}`, code: '' });
+  activeFileIndex = newIndex;
+  renderFileTabs();
+  renderTextareaPanels();
+  updateBatchLineNumbers();
+}
+
+function switchFileTab(index, saveCurrent) {
+  if (saveCurrent !== false) saveCurrentFileCode();
+  if (activeFileIndex >= 0 && activeFileIndex < batchFiles.length) {
+    const oldPanel = document.getElementById(`textareaPanel${activeFileIndex}`);
+    if (oldPanel) oldPanel.classList.remove('active');
+  }
+  activeFileIndex = index;
+  const newPanel = document.getElementById(`textareaPanel${index}`);
+  if (newPanel) newPanel.classList.add('active');
+  renderFileTabs();
+  updateBatchLineNumbers();
+}
+
+function removeFileTab(index) {
+  if (batchFiles.length <= 1) {
+    toast('至少保留一个文件', 'error');
+    return;
+  }
+  batchFiles.splice(index, 1);
+  if (activeFileIndex >= batchFiles.length) activeFileIndex = batchFiles.length - 1;
+  if (activeFileIndex < 0) activeFileIndex = 0;
+  renderFileTabs();
+  renderTextareaPanels();
+  updateBatchLineNumbers();
+}
+
+function saveCurrentFileCode() {
+  const panel = document.getElementById(`textareaPanel${activeFileIndex}`);
+  if (!panel) return;
+  const ta = panel.querySelector('textarea');
+  if (ta && batchFiles[activeFileIndex]) {
+    batchFiles[activeFileIndex].code = ta.value;
+  }
+}
+
+function renderFileTabs() {
+  const container = document.getElementById('fileTabs');
+  container.innerHTML = batchFiles.map((f, i) => {
+    const activeCls = i === activeFileIndex ? ' active' : '';
+    return `<button class="file-tab-btn${activeCls}" onclick="switchFileTab(${i})">
+      ${f.name}
+      ${batchFiles.length > 1 ? `<span class="tab-close" onclick="event.stopPropagation();removeFileTab(${i})">✕</span>` : ''}
+    </button>`;
+  }).join('');
+}
+
+function renderTextareaPanels() {
+  const container = document.getElementById('textareasContainer');
+  container.innerHTML = batchFiles.map((f, i) => {
+    const activeCls = i === activeFileIndex ? ' active' : '';
+    return `<div class="textarea-panel${activeCls}" data-file="${i}" id="textareaPanel${i}">
+      <div class="input-wrapper" style="position:relative">
+        <div class="line-numbers" id="batchLineNumbers${i}">1</div>
+        <textarea
+          id="batchCodeInput${i}"
+          placeholder="在此粘贴文件 ${i + 1} 的 AI 生成代码……&#10;&#10;支持：JavaScript / TypeScript / Python / HTML / SQL"
+          oninput="onBatchInput(${i})"
+        >${escapeHtml(f.code)}</textarea>
+        <div class="scan-overlay" id="batchScanOverlay${i}">
+          <div class="scan-line"></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  // Restore scroll sync
+  batchFiles.forEach((_, i) => {
+    const ta = document.getElementById(`batchCodeInput${i}`);
+    const ln = document.getElementById(`batchLineNumbers${i}`);
+    if (ta && ln) {
+      ta.addEventListener('scroll', () => { ln.scrollTop = ta.scrollTop; });
+    }
+  });
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function onBatchInput(index) {
+  const ta = document.getElementById(`batchCodeInput${index}`);
+  if (ta && batchFiles[index]) {
+    batchFiles[index].code = ta.value;
+  }
+  if (index === activeFileIndex) updateBatchLineNumbers();
+}
+
+// ===== MAIN CHECK =====
+function runCheck() {
+  if (batchMode) {
+    runBatchCheck();
+    return;
+  }
+
+  let code = codeInput.value.trim();
+  if (!code) { toast('请先粘贴代码再体检', 'error'); return; }
+
+  // Truncate to 1000 lines
+  let lines = code.split('\n');
+  if (lines.length > 1000) {
+    lines = lines.slice(0, 1000);
+    code = lines.join('\n');
+    codeInput.value = code;
+    updateLineNumbers();
+    toast('已截取前1000行进行分析', 'success');
+  }
+
+  showScanning();
+
+  setTimeout(() => {
+    const report = analyzeCode(code);
+    currentReport = report;
+    allIssues = [...report.issues];
+    displayReport(report);
+    saveToHistory(report);
+    renderHistory();
+    hideScanning();
+    toast('体检完成！', 'success');
+  }, 800);
+}
+
+function runBatchCheck() {
+  // Save current file code first
+  saveCurrentFileCode();
+
+  // Filter out completely empty files
+  const validFiles = batchFiles.filter(f => f.code.trim().length > 0);
+  if (validFiles.length === 0) {
+    toast('请至少在一个文件中粘贴代码', 'error');
+    return;
+  }
+
+  showScanning();
+  document.getElementById('btnCheck').textContent = `⏳ 扫描 ${validFiles.length} 个文件中...`;
+
+  setTimeout(() => {
+    batchReports = validFiles.map((f, i) => {
+      let code = f.code;
+      let lines = code.split('\n');
+      if (lines.length > 1000) {
+        lines = lines.slice(0, 1000);
+        code = lines.join('\n');
+      }
+      const report = analyzeCode(code);
+      report._fileName = f.name;
+      report._fileIndex = i;
+      return report;
+    });
+
+    // Display batch results
+    displayBatchResults(batchReports);
+
+    // Save to history (aggregated)
+    const totalIssues = batchReports.reduce((sum, r) => sum + r.issues.length, 0);
+    const avgScore = Math.round(batchReports.reduce((sum, r) => sum + r.totalScore, 0) / batchReports.length);
+    const aggregated = {
+      timestamp: new Date().toISOString(),
+      totalScore: avgScore,
+      hCount: batchReports.reduce((s, r) => s + r.hCount, 0),
+      sCount: batchReports.reduce((s, r) => s + r.sCount, 0),
+      styleCount: batchReports.reduce((s, r) => s + r.styleCount, 0),
+      hScore: Math.round(batchReports.reduce((s, r) => s + r.hScore, 0) / batchReports.length),
+      sScore: Math.round(batchReports.reduce((s, r) => s + r.sScore, 0) / batchReports.length),
+      styleScore: Math.round(batchReports.reduce((s, r) => s + r.styleScore, 0) / batchReports.length),
+      consistScore: Math.round(batchReports.reduce((s, r) => s + r.consistScore, 0) / batchReports.length),
+      deadScore: Math.round(batchReports.reduce((s, r) => s + r.deadScore, 0) / batchReports.length),
+      issues: batchReports.flatMap(r => r.issues),
+      lineCount: batchReports.reduce((s, r) => s + r.lineCount, 0),
+      charCount: batchReports.reduce((s, r) => s + r.charCount, 0),
+      detectedLangs: [...new Set(batchReports.flatMap(r => r.detectedLangs))],
+      codePreview: `[批量] ${validFiles.length} 个文件`,
+      _batch: true,
+      _batchFiles: validFiles.length,
+      _batchTotalIssues: totalIssues
+    };
+
+    currentReport = aggregated;
+    allIssues = [...aggregated.issues];
+    displayReport(aggregated);
+    saveToHistory(aggregated);
+    renderHistory();
+    hideScanning();
+    document.getElementById('btnCheck').textContent = '🔬 开始体检';
+    toast(`批量体检完成！${validFiles.length} 个文件，平均 ${avgScore} 分`, 'success');
+  }, 800 * validFiles.length);
+}
+
+// ===== ANALYSIS ENGINE =====
+function analyzeCode(code) {
+  const lines = code.split('\n');
+  const issues = [];
+  const detectedLangs = detectLanguages(code);
+
+  // ---- 1. Hallucination Detection ----
+  detectHallucinations(code, lines, issues);
+
+  // ---- 2. Security Check ----
+  detectSecurityIssues(code, lines, issues);
+
+  // ---- 3. Style & Consistency ----
+  detectStyleIssues(code, lines, issues);
+
+  // ---- 4. Dead Code ----
+  detectDeadCode(code, lines, issues);
+
+  // Calculate scores
+  const hCount = issues.filter(i => i.category === 'hallucination').length;
+  const sCount = issues.filter(i => i.category === 'security').length;
+  const styleCount = issues.filter(i => i.category === 'style').length;
+
+  const hScore = Math.max(0, 100 - hCount * 15);  // Hallucination (most severe)
+  const sScore = Math.max(0, 100 - sCount * 10);  // Security
+  const styleScore = Math.max(0, 100 - styleCount * 8); // Style
+  const consistScore = calcConsistencyScore(code, lines); // Consistency
+  const deadScore = calcDeadCodeScore(lines, issues.filter(i=>i.category==='dead')); // Dead code
+
+  const totalScore = Math.round(
+    hScore * 0.35 + sScore * 0.30 + styleScore * 0.15 + consistScore * 0.10 + deadScore * 0.10
+  );
+
+  return {
+    timestamp: new Date().toISOString(),
+    totalScore: Math.max(0, Math.min(100, totalScore)),
+    hScore: Math.round(hScore),
+    sScore: Math.round(sScore),
+    styleScore: Math.round(styleScore),
+    consistScore: Math.round(consistScore),
+    deadScore: Math.round(deadScore),
+    issues,
+    hCount, sCount, styleCount,
+    lineCount: lines.length,
+    charCount: code.length,
+    detectedLangs,
+    codePreview: code.substring(0, 100)
+  };
+}
+
+function detectLanguages(code) {
+  const langs = [];
+  if (/function\s+\w+\s*\(|const\s+\w+\s*=\s*(\(|function|async)/.test(code)) langs.push('JavaScript');
+  if (/: \w+(\[\])?\s*[=;]|interface\s+\w+|type\s+\w+\s*=/.test(code) && !/<html/.test(code)) langs.push('TypeScript');
+  if (/def \w+\(|import \w+|class \w+.*:|print\(/.test(code) && !/function|const\s+\w/.test(code)) langs.push('Python');
+  if (/<\w+[^>]*>[\s\S]*<\/\w+>|<!DOCTYPE html|<html/i.test(code)) langs.push('HTML');
+  if (/SELECT\s+.*\s+FROM\s+|INSERT\s+INTO\s+|UPDATE\s+\w+\s+SET/i.test(code)) langs.push('SQL');
+  return langs.length ? langs : ['Unknown'];
+}
+
+// --- Hallucination Detection ---
+function detectHallucinations(code, lines, issues) {
+  // Common hallucinated/imaginary npm packages
+  const hallucinatedPackages = [
+    'react-flying-component', 'hyper-database', 'super-cache-plus',
+    'is-odd-is-even', 'ultimate-validator-x', 'magic-pdf-reader',
+    'auto-fix-all', 'next-gen-ai-sdk', 'zero-config-everything',
+    'auto-responsive-imager', 'perfect-css-framework',
+    'vue-react-bridge', 'svelte-to-react', 'express-magic-router',
+    'auth-helper-plus', 'database-connector-magic', 'api-fetcher-pro',
+    'payment-sdk-ultimate', 'file-uploader-super', 'cache-manager-plus',
+    'utils-helper-kit', 'common-utils-lib', 'shared-helpers-pkg'
+  ];
+
+  // Check imports for hallucinated packages
+  const importRe = /(?:import|require)\s*\(?['"]([^'"]+)['"]\)?/g;
+  let m;
+  while ((m = importRe.exec(code)) !== null) {
+    const pkg = m[1];
+    const isScoped = pkg.startsWith('@');
+    const base = isScoped ? pkg.split('/').slice(0,2).join('/') : pkg.split('/')[0];
+
+    if (hallucinatedPackages.includes(base)) {
+      const lineNum = code.substring(0, m.index).split('\n').length;
+      issues.push({
+        category: 'hallucination', type: 'fictional-import',
+        severity: 'high', title: '疑似幻觉导入',
+        desc: `"${base}" 可能是 AI 虚构的 npm 包，请验证该包是否存在。`,
+        location: `第 ${lineNum} 行: import "${pkg}"`,
+        tag: '幻觉'
+      });
+    }
+  }
+
+  // Detect undefined function calls (functions referenced but not defined)
+  const funcDefs = new Set();
+  const defRe = /(?:function\s+(\w+)|const\s+(\w+)\s*=\s*(?:\(|function|async\s*\()|(\w+)\s*=\s*function|class\s+(\w+))/g;
+  while ((m = defRe.exec(code)) !== null) {
+    funcDefs.add(m[1] || m[2] || m[3] || m[4]);
+  }
+
+  // Check function calls
+  const callRe = /(\w+)\s*\(/g;
+  const undefinedCalls = new Set();
+  // Common built-in functions to not flag
+  const builtins = new Set([
+    'console', 'log', 'warn', 'error', 'alert', 'confirm', 'prompt',
+    'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'JSON', 'Math',
+    'Array', 'Object', 'String', 'Number', 'Boolean', 'Date', 'RegExp',
+    'Map', 'Set', 'WeakMap', 'WeakSet', 'Promise', 'Symbol',
+    'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval',
+    'require', 'import', 'export', 'module', 'process', 'global',
+    'window', 'document', 'navigator', 'fetch', 'XMLHttpRequest',
+    'addEventListener', 'removeEventListener', 'querySelector',
+    'getElementById', 'createElement', 'appendChild', 'removeChild',
+    'push', 'pop', 'shift', 'unshift', 'splice', 'slice', 'map',
+    'filter', 'reduce', 'forEach', 'find', 'some', 'every', 'sort',
+    'join', 'split', 'replace', 'match', 'indexOf', 'includes',
+    'toString', 'toUpperCase', 'toLowerCase', 'trim', 'charAt',
+    'length', 'keys', 'values', 'entries',
+    'useState', 'useEffect', 'useContext', 'useReducer', 'useCallback',
+    'useMemo', 'useRef', 'useImperativeHandle', 'useLayoutEffect',
+    'useDebugValue', 'useId', 'useSyncExternalStore',
+    'print', 'len', 'range', 'type', 'int', 'str', 'float', 'bool',
+    'list', 'dict', 'tuple', 'set', 'enumerate', 'zip', 'open',
+    'super', 'self', 'cls', 'init',
+    'if', 'for', 'while', 'switch', 'return', 'yield', 'await', 'async',
+    'new', 'this', 'true', 'false', 'null', 'undefined', 'typeof',
+    'instanceof', 'delete', 'void', 'in', 'of', 'else', 'catch',
+    'finally', 'try', 'throw', 'break', 'continue', 'case', 'default',
+    'async', 'class', 'extends', 'constructor', 'static', 'get', 'set',
+    'export', 'import', 'from', 'as', 'default',
+    'app', 'server', 'router', 'middleware', 'controller', 'service',
+    'model', 'view', 'component', 'module', 'config', 'utils', 'helper',
+    'main', 'init', 'setup', 'run', 'start', 'stop', 'handle', 'handler',
+    'req', 'res', 'next', 'err', 'data', 'result', 'response', 'request',
+    'props', 'state', 'children', 'key', 'ref', 'value', 'name', 'id',
+    'type', 'index', 'item', 'event', 'e', 'cb', 'fn', 'callback', 'done',
+    'status', 'code', 'msg', 'message', 'body', 'url', 'path', 'file',
+    'router', 'store', 'action', 'dispatch', 'subscribe', 'getState'
+  ]);
+
+  while ((m = callRe.exec(code)) !== null) {
+    const name = m[1];
+    if (builtins.has(name) || /^[A-Z][a-z]/.test(name) && funcDefs.has(name)) continue;
+    if (/^[a-z]/.test(name) && !funcDefs.has(name) && !builtins.has(name)) {
+      undefinedCalls.add(name);
+    }
+  }
+
+  // Common misspelled APIs
+  const misspellings = {
+    'localstorage': 'localStorage（注意大小写）',
+    'getElementByID': 'getElementById（注意大小写 Id）',
+    'getElementsByClassName': 'getElementsByClassName（已废弃，建议用 querySelectorAll）',
+    'appenChild': 'appendChild（拼写错误，少了一个 d）',
+    'getComputedStyles': 'getComputedStyle（拼写错误，多了 s）',
+    'toLocalString': 'toLocaleString（拼写错误 local→locale）',
+    'creatElement': 'createElement（拼写错误 creat→create）',
+    'setTimeOut': 'setTimeout（注意大小写）',
+    'addEventlistener': 'addEventListener（注意大小写）',
+    'queryselector': 'querySelector（注意大小写）',
+    'fromCharCode': 'fromCharCode',
+    'subStr': '(用 substring 或 substr)',
+    'padLeft': '(用 padStart)',
+    'trimLeft': '(用 trimStart)',
+    'startsWith': 'startsWith',
+    'endsWith': 'endsWith',
+    'array.filter': 'Array.prototype.filter',
+  };
+
+  for (const name of undefinedCalls) {
+    const lower = name.toLowerCase();
+    if (misspellings[lower]) {
+      const lineNum = findLineNumber(code, name);
+      issues.push({
+        category: 'hallucination', type: 'misspelled-api',
+        severity: 'high', title: '疑似拼写错误的API调用',
+        desc: `"${name}" 可能应为 "${misspellings[lower]}"，请检查拼写和大小写。`,
+        location: lineNum ? `第 ${lineNum} 行附近` : '',
+        tag: '拼写'
+      });
+    } else {
+      // Only flag if it looks like a plausible function name
+      const lineNum = findLineNumber(code, name);
+      if (name.length > 2 && /^[a-z][a-zA-Z0-9_]+$/.test(name)) {
+        issues.push({
+          category: 'hallucination', type: 'possibly-undefined',
+          severity: 'medium', title: '可能的未定义函数引用',
+          desc: `"${name}()" 被调用但未在代码中定义。请确认该函数是否存在或已正确导入。`,
+          location: lineNum ? `第 ${lineNum} 行附近` : '',
+          tag: '引用'
+        });
+      }
+    }
+  }
+
+  // Detect non-existent browser APIs
+  const fakeBrowserAPIs = [
+    'navigator.vibrate', 'navigator.sms', 'navigator.camera',
+    'window.getBattery', 'window.payment',
+  ];
+  for (const api of fakeBrowserAPIs) {
+    if (code.includes(api)) {
+      const lineNum = findLineNumber(code, api.split('.')[1] || api);
+      issues.push({
+        category: 'hallucination', type: 'fake-api',
+        severity: 'high', title: '可能不存在的浏览器 API',
+        desc: `${api} 可能不存在或尚未标准化，请查阅 MDN 文档确认。`,
+        location: lineNum ? `第 ${lineNum} 行` : '',
+        tag: '虚构'
+      });
+    }
+  }
+
+  // Python: detect common hallucinated imports
+  if (detectLanguages(code).includes('Python')) {
+    const pyHallucinated = [
+      'from magic_orm import', 'import auto_pilot',
+      'from super_validator import', 'import helper_lib',
+      'from utils.helpers import', 'import common_utils',
+      'from database.magic import', 'import cache_helper',
+    ];
+    for (const h of pyHallucinated) {
+      if (code.includes(h)) {
+        issues.push({
+          category: 'hallucination', type: 'fictional-import',
+          severity: 'high', title: '疑似 Python 幻觉导入',
+          desc: `${h} 可能是不存在的模块，AI 经常虚构此类通用工具库。`,
+          location: '',
+          tag: '幻觉'
+        });
+      }
+    }
+  }
+}
+
+function findLineNumber(code, search) {
+  const index = code.indexOf(search);
+  if (index === -1) return null;
+  return code.substring(0, index).split('\n').length;
+}
+
+// --- Security Check ---
+function detectSecurityIssues(code, lines, issues) {
+  // Hardcoded secrets
+  const secretPatterns = [
+    {re: /(?:api[_-]?key|apiKey|API_KEY|apikey)\s*[:=]\s*['"][a-zA-Z0-9_-]{20,}['"]/gi, name: 'API Key'},
+    {re: /(?:secret|SECRET|secret_key|SECRET_KEY)\s*[:=]\s*['"][a-zA-Z0-9_-]{10,}['"]/gi, name: 'Secret Key'},
+    {re: /(?:password|passwd|pwd)\s*[:=]\s*['"][^'"]{4,}['"]/gi, name: '密码'},
+    {re: /(?:token|TOKEN|access_token|ACCESS_TOKEN)\s*[:=]\s*['"][a-zA-Z0-9._-]{15,}['"]/gi, name: 'Token'},
+    {re: /(?:mongodb|postgres|mysql|redis):\/\/[^'"\s]+/gi, name: '数据库连接字符串'},
+    {re: /(?:private[_-]?key|PRIVATE[_-]?KEY|ssh[_-]?key).*?['"][a-zA-Z0-9+/=]{20,}['"]/gi, name: '私钥'},
+    {re: /sk-[a-zA-Z0-9]{20,}/g, name: 'OpenAI API Key'},
+    {re: /ghp_[a-zA-Z0-9]{36}/g, name: 'GitHub Token'},
+    {re: /gho_[a-zA-Z0-9]{36}/g, name: 'GitHub OAuth Token'},
+    {re: /ghu_[a-zA-Z0-9]{36}/g, name: 'GitHub User Token'},
+    {re: /github_pat_[a-zA-Z0-9_]{20,}/g, name: 'GitHub Personal Access Token'},
+    {re: /eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{20,}\.[a-zA-Z0-9_-]{10,}/g, name: 'JWT Token'},
+    {re: /AKIA[0-9A-Z]{16}/g, name: 'AWS Access Key'},
+  ];
+
+  for (const pat of secretPatterns) {
+    pat.re.lastIndex = 0;
+    let m;
+    while ((m = pat.re.exec(code)) !== null) {
+      const lineNum = code.substring(0, m.index).split('\n').length;
+      issues.push({
+        category: 'security', type: 'hardcoded-secret',
+        severity: 'high', title: `检测到硬编码${pat.name}`,
+        desc: `代码中直接包含${pat.name}，应立即移至环境变量或密钥管理服务。`,
+        location: `第 ${lineNum} 行`,
+        tag: '密钥'
+      });
+    }
+  }
+
+  // eval / Function constructor
+  const evalRe = /\beval\s*\(/g;
+  while ((m = evalRe.exec(code)) !== null) {
+    const lineNum = code.substring(0, m.index).split('\n').length;
+    issues.push({
+      category: 'security', type: 'dangerous-eval',
+      severity: 'high', title: '使用 eval() 存在代码注入风险',
+      desc: 'eval() 可执行任意代码，是严重安全漏洞。请使用更安全的替代方案。',
+      location: `第 ${lineNum} 行`,
+      tag: '高危'
+    });
+  }
+
+  const funcRe = /new\s+Function\s*\(/g;
+  while ((m = funcRe.exec(code)) !== null) {
+    const lineNum = code.substring(0, m.index).split('\n').length;
+    issues.push({
+      category: 'security', type: 'dangerous-function',
+      severity: 'high', title: '使用 new Function() 存在代码注入风险',
+      desc: 'new Function() 类似于 eval，可执行动态代码。',
+      location: `第 ${lineNum} 行`,
+      tag: '高危'
+    });
+  }
+
+  // XSS: innerHTML / outerHTML / document.write
+  const xssPatterns = [
+    {re: /\.innerHTML\s*=/g, name: 'innerHTML'},
+    {re: /\.outerHTML\s*=/g, name: 'outerHTML'},
+    {re: /document\.write\s*\(/g, name: 'document.write()'},
+    {re: /\.insertAdjacentHTML\s*\(/g, name: 'insertAdjacentHTML()'},
+    {re: /dangerouslySetInnerHTML/g, name: 'React dangerouslySetInnerHTML'},
+    {re: /v-html\s*=/g, name: 'Vue v-html'},
+  ];
+
+  for (const pat of xssPatterns) {
+    pat.re.lastIndex = 0;
+    while ((m = pat.re.exec(code)) !== null) {
+      const lineNum = code.substring(0, m.index).split('\n').length;
+      issues.push({
+        category: 'security', type: 'xss-risk',
+        severity: 'medium', title: `使用 ${pat.name}，存在 XSS 风险`,
+        desc: `${pat.name} 可能导致跨站脚本攻击。请使用 textContent、DOMPurify 或框架内置安全方法。`,
+        location: `第 ${lineNum} 行`,
+        tag: 'XSS'
+      });
+    }
+  }
+
+  // SQL injection patterns
+  const sqlInjPatterns = [
+    /\bquery\s*\(\s*['"`][\s\S]*?\$\{/g,
+    /\bexecute\s*\(\s*['"`].*?\$\{/g,
+    /\bquery\s*\(\s*['"]SELECT\s.*?\+/gi,
+    /\.sql\s*\(\s*['"`].*?\$\{/g,
+    /cursor\.execute\s*\(\s*f['"].*?\{/g,
+    /db\.run\s*\(\s*['"].*?\$\{/g,
+    /\.find\(.*\$\{/g,
+  ];
+
+  for (const pat of sqlInjPatterns) {
+    pat.lastIndex = 0;
+    while ((m = pat.exec(code)) !== null) {
+      const lineNum = code.substring(0, m.index).split('\n').length;
+      issues.push({
+        category: 'security', type: 'sql-injection',
+        severity: 'high', title: '疑似 SQL 注入漏洞',
+        desc: '直接拼接用户输入到 SQL 查询中可能导致 SQL 注入。请使用参数化查询或 ORM。',
+        location: `第 ${lineNum} 行`,
+        tag: 'SQL'
+      });
+    }
+  }
+
+  // Unsafe regex (ReDoS)
+  const redosRe = /\/\(\.\*\)\+\/|\/\(\.\+\)\+[+\*]/;
+  if (redosRe.test(code)) {
+    issues.push({
+      category: 'security', type: 'redos',
+      severity: 'medium', title: '存在 ReDoS 风险的正则表达式',
+      desc: '正则表达式中的嵌套量词可能导致灾难性回溯，造成性能问题。',
+      location: '',
+      tag: 'GC'
+    });
+  }
+
+  // console.log in production-like code
+  const consoleRe = /console\.(log|debug|dir|table)\s*\(/g;
+  let consoleCount = 0;
+  while ((m = consoleRe.exec(code)) !== null) { consoleCount++; }
+  if (consoleCount > 3) {
+    issues.push({
+      category: 'style', type: 'excessive-logging',
+      severity: 'low', title: '过多的 console 调试输出',
+      desc: `发现 ${consoleCount} 处 console 调试调用，生产环境可能泄露信息。`,
+      location: '',
+      tag: '调试'
+    });
+  }
+}
+
+// --- Style & Consistency ---
+function detectStyleIssues(code, lines, issues) {
+  // Detect mixed quotes
+  const singleQ = (code.match(/'/g) || []).length;
+  const doubleQ = (code.match(/"/g) || []).length;
+  const backtick = (code.match(/`/g) || []).length;
+
+  if (singleQ > 0 && doubleQ > 0 && singleQ / (singleQ + doubleQ) > 0.2 && doubleQ / (singleQ + doubleQ) > 0.2) {
+    issues.push({
+      category: 'style', type: 'mixed-quotes',
+      severity: 'low', title: '引号风格不一致',
+      desc: `单引号 ${singleQ} 处，双引号 ${doubleQ} 处。建议统一使用一种引号风格。`,
+      location: '',
+      tag: '引号'
+    });
+  }
+
+  // Detect mixed semicolons
+  const linesWithSemi = lines.filter(l => /;\s*$/.test(l.trim())).length;
+  const codeLines = lines.filter(l => l.trim() && !l.trim().startsWith('//') && !l.trim().startsWith('#'));
+  const semiRatio = codeLines.length > 0 ? linesWithSemi / codeLines.length : 0;
+
+  if (semiRatio > 0.2 && semiRatio < 0.8 && codeLines.length > 5) {
+    issues.push({
+      category: 'style', type: 'inconsistent-semicolons',
+      severity: 'low', title: '分号使用不一致',
+      desc: `${Math.round(semiRatio * 100)}% 的行使用分号。建议统一使用或统一不使用分号。`,
+      location: '',
+      tag: '分号'
+    });
+  }
+
+  // Detect mixed indentation (tabs vs spaces)
+  const tabLines = lines.filter(l => l.startsWith('\t')).length;
+  const spaceLines = lines.filter(l => /^ {2,}/.test(l)).length;
+  if (tabLines > 0 && spaceLines > 0) {
+    issues.push({
+      category: 'style', type: 'mixed-indentation',
+      severity: 'low', title: '缩进方式不一致',
+      desc: `Tab 缩进 ${tabLines} 行，空格缩进 ${spaceLines} 行。建议统一使用一种缩进方式。`,
+      location: '',
+      tag: '缩进'
+    });
+  }
+
+  // Detect mixed naming conventions (camelCase vs snake_case)
+  const camelCase = new Set();
+  const snakeCase = new Set();
+  const varRe = /(?:var|let|const|function)\s+(\w+)/g;
+  while ((m = varRe.exec(code)) !== null) {
+    const name = m[1];
+    if (/^[a-z][a-zA-Z0-9]*$/.test(name)) camelCase.add(name);
+    if (/^[a-z][a-z0-9_]*_[a-z0-9]+$/.test(name)) snakeCase.add(name);
+  }
+
+  // Python snake_case check
+  const pyVarRe = /(\w+)\s*[=:]/g;
+  while ((m = pyVarRe.exec(code)) !== null) {
+    const name = m[1];
+    if (/^[a-z][a-zA-Z0-9]*$/.test(name) && name.length > 3) camelCase.add(name);
+    if (/^[a-z][a-z0-9_]*_[a-z0-9]+$/.test(name)) snakeCase.add(name);
+  }
+
+  if (camelCase.size >= 3 && snakeCase.size >= 3) {
+    issues.push({
+      category: 'style', type: 'mixed-naming',
+      severity: 'medium', title: '命名风格不一致',
+      desc: `发现 camelCase (${camelCase.size}) 和 snake_case (${snakeCase.size}) 混用。建议统一命名规范。`,
+      location: '',
+      tag: '命名'
+    });
+  }
+
+  // Detect long lines (>120 chars)
+  const longLines = lines.filter((l,i) => l.length > 120).length;
+  if (longLines > 3) {
+    issues.push({
+      category: 'style', type: 'long-lines',
+      severity: 'low', title: '存在过长代码行',
+      desc: `${longLines} 行超过 120 字符，影响可读性。建议换行或重构。`,
+      location: '',
+      tag: '行宽'
+    });
+  }
+
+  // Detect TODO / FIXME
+  const todoLines = lines.filter(l => /\b(TODO|FIXME|HACK|XXX|OPTIMIZE)\b/i.test(l));
+  if (todoLines.length > 0) {
+    issues.push({
+      category: 'style', type: 'todo-comments',
+      severity: 'info', title: '存在未完成的标记',
+      desc: `${todoLines.length} 处 TODO/FIXME/HACK 标记，请检查是否需要处理。`,
+      location: todoLines.map((_,i) => `第 ${i+1} 行`).slice(0,3).join(', '),
+      tag: '待办'
+    });
+  }
+}
+
+// --- Dead Code Detection ---
+function detectDeadCode(code, lines, issues) {
+  // Detect unreachable code after return
+  for (let i = 0; i < lines.length - 1; i++) {
+    const trimmed = lines[i].trim();
+    if (/^(?:return|throw|break|continue)\b/.test(trimmed)) {
+      // Check next line in same block
+      const nextTrimmed = lines[i+1] ? lines[i+1].trim() : '';
+      if (nextTrimmed && !/^(?:\}|\{|else|catch|finally)/.test(nextTrimmed) && !/^\s*\/\//.test(lines[i+1])) {
+        const lineIndent = lines[i].match(/^(\s*)/)[1].length;
+        const nextIndent = lines[i+1].match(/^(\s*)/)[1].length;
+        if (nextIndent <= lineIndent && nextTrimmed) {
+          issues.push({
+            category: 'dead', type: 'unreachable-code',
+            severity: 'medium', title: '不可达代码',
+            desc: `return/throw/break 之后的代码永远不会执行。`,
+            location: `第 ${i+2} 行`,
+            tag: '死代码'
+          });
+          break; // Only flag once
+        }
+      }
+    }
+  }
+
+  // Empty catch blocks
+  const emptyCatchRe = /catch\s*\([^)]*\)\s*\{\s*\}/g;
+  while ((m = emptyCatchRe.exec(code)) !== null) {
+    const lineNum = code.substring(0, m.index).split('\n').length;
+    issues.push({
+      category: 'dead', type: 'empty-catch',
+      severity: 'medium', title: '空的 catch 块',
+      desc: '空的异常处理可能隐藏重要错误信息。请至少记录日志。',
+      location: `第 ${lineNum} 行`,
+      tag: '异常'
+    });
+  }
+
+  // Unused variables (basic detection)
+  const declared = new Map();
+  const used = new Set();
+  const declRe = /(?:var|let|const)\s+(\w+)\s*[=;]/g;
+  while ((m = declRe.exec(code)) !== null) {
+    declared.set(m[1], code.substring(0, m.index).split('\n').length);
+  }
+  const useRe = /\b(\w{3,})\b/g;
+  while ((m = useRe.exec(code)) !== null) {
+    if (declared.has(m[1])) used.add(m[1]);
+  }
+  for (const [name, lineNum] of declared) {
+    if (!used.has(name) && name.length > 1) {
+      issues.push({
+        category: 'dead', type: 'unused-var',
+        severity: 'low', title: '可能未使用的变量',
+        desc: `变量 "${name}" 声明后未被使用。`,
+        location: `第 ${lineNum} 行`,
+        tag: '未用'
+      });
+    }
+  }
+}
+
+function calcConsistencyScore(code, lines) {
+  let score = 100;
+
+  // Check indentation consistency
+  const indents = lines.map(l => {
+    const m = l.match(/^(\s*)/);
+    return m ? m[1].length : 0;
+  }).filter(i => i > 0);
+
+  if (indents.length > 3) {
+    const types = new Set();
+    // Check if multiples of 2 or 4
+    let multi2 = 0, multi4 = 0;
+    for (const i of indents) {
+      if (i % 2 === 0) multi2++; else break;
+      if (i % 4 === 0) multi4++; else break;
+    }
+    if (multi2 !== indents.length && multi4 !== indents.length) score -= 15;
+  }
+
+  // Line ending consistency
+  score -= Math.min(10, (code.split('\r\n').length - 1) * 2);
+
+  // Brace style (K&R vs Allman)
+  const krStyle = (code.match(/\)\s*\{/g) || []).length;
+  const allmanStyle = (code.match(/\)\s*\n\s*\{/g) || []).length;
+  const totalBraces = krStyle + allmanStyle;
+  if (totalBraces > 0) {
+    const dominant = Math.max(krStyle, allmanStyle) / totalBraces;
+    if (dominant < 0.9) score -= 10;
+  }
+
+  return Math.max(0, score);
+}
+
+function calcDeadCodeScore(lines, deadIssues) {
+  return Math.max(0, 100 - deadIssues.length * 12);
+}
+
+// ===== DISPLAY REPORT =====
+function displayReport(report) {
+  const panel = document.getElementById('resultsPanel');
+  panel.classList.add('visible');
+  panel.scrollIntoView({behavior:'smooth',block:'start'});
+
+  if (report._batch) {
+    document.getElementById('resultsTitle').textContent = `批量体检报告 — ${report._batchFiles || '?'} 个文件`;
+  } else {
+    document.getElementById('resultsTitle').textContent = '体检报告';
+  }
+
+  document.getElementById('scoreVal').textContent = report.totalScore;
+  document.getElementById('resultsTime').textContent = new Date(report.timestamp).toLocaleString('zh-CN');
+  document.getElementById('statHallu').textContent = report.hCount;
+  document.getElementById('statSecurity').textContent = report.sCount;
+  document.getElementById('statStyle').textContent = report.styleCount;
+  document.getElementById('statOK').textContent = report.totalScore >= 80 ? '✓' : '—';
+
+  // Score message
+  let msg, color;
+  if (report.totalScore >= 90) { msg='🏆 代码非常健康！'; color='var(--green)'; }
+  else if (report.totalScore >= 75) { msg='👍 代码质量良好'; color='var(--green)'; }
+  else if (report.totalScore >= 60) { msg='⚠ 需要关注'; color='var(--yellow)'; }
+  else if (report.totalScore >= 40) { msg='🔴 存在较多问题'; color='var(--orange)'; }
+  else { msg='🚨 代码健康度危急'; color='var(--red)'; }
+  const msgEl = document.getElementById('scoreMsg');
+  msgEl.textContent = msg;
+  msgEl.style.color = color;
+
+  // Draw gauge
+  drawGauge(report.totalScore, color);
+
+  // Draw radar
+  drawRadar(report);
+
+  // Issue list
+  allIssues = [...report.issues];
+  renderIssueList('all');
+  document.querySelectorAll('.section-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector('[data-filter="all"]').classList.add('active');
+  currentFilter = 'all';
+
+  updateLineNumbers();
+}
+
+function drawGauge(score, color) {
+  const canvas = document.getElementById('gaugeCanvas');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const cx = w/2, cy = h/2, r = 120;
+
+  ctx.clearRect(0,0,w,h);
+
+  // Background ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, Math.PI, 0);
+  ctx.lineWidth = 16;
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.stroke();
+
+  // Score arc
+  const angle = Math.PI + (score / 100) * Math.PI;
+  const grad = ctx.createLinearGradient(0, cy - r, 0, cy + r);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, color);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, Math.PI, angle);
+  ctx.lineWidth = 16;
+  ctx.strokeStyle = grad;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  // Glow effect
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, Math.PI, angle);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.stroke();
+
+  // Tick marks
+  for (let i = 0; i <= 10; i++) {
+    const a = Math.PI + (i/10) * Math.PI;
+    const inner = r - 24, outer = r - 8;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+    ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+    ctx.lineWidth = i % 5 === 0 ? 2 : 1;
+    ctx.stroke();
+  }
+}
+
+function drawRadar(report) {
+  const canvas = document.getElementById('radarCanvas');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const cx = w/2, cy = h/2, maxR = 140;
+
+  ctx.clearRect(0,0,w,h);
+
+  const labels = ['幻觉检测', '安全检查', '风格一致', '代码统一', '死代码率'];
+  const scores = [
+    report.hScore,
+    report.sScore,
+    report.styleScore,
+    report.consistScore,
+    report.deadScore
+  ];
+  const colors = ['#e74c3c', '#e67e22', '#f1c40f', '#48cae4', '#2ecc71'];
+  const N = 5;
+
+  // Draw grid
+  for (let r = 1; r <= 5; r++) {
+    const ringR = (r / 5) * maxR;
+    ctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const angle = (Math.PI * 2 * i) / N - Math.PI / 2;
+      const x = cx + ringR * Math.cos(angle);
+      const y = cy + ringR * Math.sin(angle);
+      i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Draw axes
+  for (let i = 0; i < N; i++) {
+    const angle = (Math.PI * 2 * i) / N - Math.PI / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + maxR * Math.cos(angle), cy + maxR * Math.sin(angle));
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.stroke();
+
+    // Label
+    const lx = cx + (maxR + 30) * Math.cos(angle);
+    const ly = cy + (maxR + 30) * Math.sin(angle);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px Inter,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labels[i], lx, ly);
+
+    // Score number
+    const sx = cx + (maxR + 16) * Math.cos(angle);
+    const sy = cy + (maxR + 16) * Math.sin(angle);
+    ctx.fillStyle = colors[i];
+    ctx.font = 'bold 10px JetBrains Mono,monospace';
+    ctx.fillText(scores[i], sx, sy);
+  }
+
+  // Draw data polygon
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const idx = i % N;
+    const angle = (Math.PI * 2 * idx) / N - Math.PI / 2;
+    const valR = (scores[idx] / 100) * maxR;
+    const x = cx + valR * Math.cos(angle);
+    const y = cy + valR * Math.sin(angle);
+    i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(0,180,216,0.15)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,180,216,0.6)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Data points
+  for (let i = 0; i < N; i++) {
+    const angle = (Math.PI * 2 * i) / N - Math.PI / 2;
+    const valR = (scores[i] / 100) * maxR;
+    const x = cx + valR * Math.cos(angle);
+    const y = cy + valR * Math.sin(angle);
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = colors[i];
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+}
+
+function renderIssueList(filter) {
+  const list = document.getElementById('issueList');
+  let filtered = allIssues;
+  if (filter !== 'all') {
+    filtered = allIssues.filter(i => i.category === filter);
+  }
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<li class="issue-item severity-info" style="padding:32px;justify-content:center;border-left-color:var(--green)">
+      <span style="font-size:24px;margin-right:8px">✅</span>
+      <span style="font-size:14px;color:var(--green)">${filter==='all' ? '未发现问题，代码非常健康！' : '该类别无问题'}</span>
+    </li>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(issue => {
+    let icon = '⚠️';
+    let tagClass = '';
+    switch(issue.category) {
+      case 'hallucination': icon = '🧠'; tagClass = 'tag-hallu'; break;
+      case 'security': icon = '🔒'; tagClass = 'tag-security'; break;
+      case 'style': icon = '🎨'; tagClass = 'tag-style'; break;
+      case 'dead': icon = '💀'; tagClass = 'tag-style'; break;
+    }
+    return `
+      <li class="issue-item severity-${issue.severity}">
+        <span class="issue-icon">${icon}</span>
+        <div class="issue-body">
+          <span class="title">${issue.title}</span>
+          <div class="desc">${issue.desc}</div>
+          ${issue.location ? `<div class="location">📍 ${issue.location}</div>` : ''}
+        </div>
+        ${issue.tag ? `<span class="issue-tag ${tagClass}">${issue.tag}</span>` : ''}
+      </li>`;
+  }).join('');
+}
+
+function filterIssues(filter, btn) {
+  currentFilter = filter;
+  document.querySelectorAll('.section-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderIssueList(filter);
+}
+
+// ===== HISTORY (localStorage) =====
+function saveToHistory(report) {
+  const history = JSON.parse(localStorage.getItem('vcc_history') || '[]');
+  history.unshift({
+    timestamp: report.timestamp,
+    score: report.totalScore,
+    hCount: report.hCount,
+    sCount: report.sCount,
+    styleCount: report.styleCount,
+    report: report
+  });
+  if (history.length > 20) history.length = 20;
+  localStorage.setItem('vcc_history', JSON.stringify(history));
+}
+
+function renderHistory() {
+  const history = JSON.parse(localStorage.getItem('vcc_history') || '[]');
+  const container = document.getElementById('historyList');
+
+  if (history.length === 0) {
+    container.innerHTML = '<div class="history-empty">暂无体检记录<br>粘贴代码并点击「开始体检」</div>';
+    return;
+  }
+
+  container.innerHTML = history.map((h, i) => {
+    let cls = h.score >= 80 ? 'good' : h.score >= 60 ? 'warn' : 'bad';
+    let emoji = h.score >= 80 ? '🏆' : h.score >= 60 ? '⚠' : '🔴';
+    return `
+      <div class="history-item" onclick="loadHistory(${i})">
+        <div class="h-score ${cls}">${h.score}</div>
+        <div class="h-info">
+          <div class="h-date">${new Date(h.timestamp).toLocaleString('zh-CN')}</div>
+          <div class="h-preview">🧠${h.hCount || 0} · 🔒${h.sCount || 0} · 🎨${h.styleCount || 0} · ${emoji}</div>
+        </div>
+        <button class="h-delete" onclick="event.stopPropagation();deleteHistory(${i})">✕</button>
+      </div>`;
+  }).join('');
+}
+
+function loadHistory(index) {
+  const history = JSON.parse(localStorage.getItem('vcc_history') || '[]');
+  if (!history[index]) return;
+  const report = history[index].report;
+  currentReport = report;
+  allIssues = [...report.issues];
+  codeInput.value = report.codePreview || '';
+  updateLineNumbers();
+  displayReport(report);
+  toast('已加载历史记录', 'success');
+}
+
+function deleteHistory(index) {
+  const history = JSON.parse(localStorage.getItem('vcc_history') || '[]');
+  history.splice(index, 1);
+  localStorage.setItem('vcc_history', JSON.stringify(history));
+  renderHistory();
+}
+
+function clearHistory() {
+  if (confirm('确认清空所有体检历史？')) {
+    localStorage.removeItem('vcc_history');
+    renderHistory();
+    toast('历史已清空', 'success');
+  }
+}
+
+// ===== SAMPLE CODE =====
+function showSampleDialog() {
+  document.getElementById('sampleDialog').classList.add('open');
+}
+function closeSampleDialog() {
+  document.getElementById('sampleDialog').classList.remove('open');
+}
+
+const SAMPLES = {
+  'bad-js': `// AI生成的"高风险"代码 - 包含多种问题
+import express from 'express';
+import { magicAuth } from 'auth-helper-plus';
+import { magicCache } from 'cache-manager-plus';
+import { superDB } from 'database-connector-magic';
+
+const app = express();
+const API_KEY = "sk-abc123def456ghi789jkl012mno345pqr678stu";
+const DATABASE_URL = "mongodb://admin:MySecretP@ss123@localhost:27017/mydb";
+
+// 拼写错误的函数名
+app.get('/users', async (req, res) => {
+  var users = await superDB.query('SELECT * FROM users WHERE name = \${req.query.name}');
+  const result = getUserData(users); // 未定义的函数
+  res.send(\`<div>\${result.html}</div>\`);
+});
+
+// 使用innerHTML - XSS风险
+function displayProfile(data) {
+  document.getElementById('profile').innerHTML = data.bio;
+  eval('updateStats('+data.stats+')'); // 危险的eval
+}
+
+// 不一致的代码风格
+function fetch_user_data(user_id) { // snake_case - 风格不一致
+  const API_URL = 'https://api.example.com/users/' + user_id;
+  return fetch(API_URL)
+  .then(response => response.json())
+  .then(data => {return data;})
+}
+
+// 不可达代码
+function processData(input) {
+  if (!input) return null;
+  updateDatabase(input);
+  return result;
+  console.log("done"); // 永远不会执行
+  sendNotification(input); // 永远不会执行
+}
+
+// 空的异常处理
+try {
+  riskyOperation();
+} catch(e) {}
+
+// localStorage 拼写错误
+const config = localstorage.getItem('config'); // 应为 localStorage
+
+// 未使用的变量
+const unusedVar = "this is never used";
+
+export default app;`,
+
+  'medium-py': `# Python代码 - 部分问题
+import os
+from utils.helpers import parse_config  # 可能虚构的导入
+from magic_orm import Database  # 可能虚构的导入
+
+DB_PASSWORD = "supersecret123"  # 硬编码密码
+API_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.abc.def"  # JWT硬编码
+
+def get_user(userId):  # camelCase - Python风格不一致
+    query = f"SELECT * FROM users WHERE id = {userId}"  # SQL注入风险
+    result = db.execute(query)
+    return result
+
+def fetch_user_data(user_id):  # snake_case - 正确
+    """获取用户数据"""
+    return api.get(f"/users/{user_id}")
+
+# TODO: 需要优化性能
+# TODO: 添加错误处理
+# FIXME: 这里有内存泄漏
+def process_items(items):
+    for item in items:
+        print(f"Processing {item}")  # 过多的print调试
+        print(f"Status: ok")
+        print(f"---")
+    return True
+
+class UserManager:
+    def __init__(self):
+        self.users = []
+    
+    def addUser(self, user):  # camelCase - 风格不一致
+        self.users.append(user)`,
+
+  'good-ts': `// TypeScript 规范代码 - 示范
+import { Request, Response, NextFunction } from 'express';
+import { UserService } from './services/user.service';
+import { validateUserInput } from './utils/validation';
+import { logger } from './utils/logger';
+
+interface UserDTO {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
+enum UserRole {
+  ADMIN = 'admin',
+  USER = 'user',
+  VIEWER = 'viewer',
+}
+
+export class UserController {
+  constructor(
+    private readonly userService: UserService,
+    private readonly config: AppConfig
+  ) {}
+
+  async getUser(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const { id } = req.params;
+      const user = await this.userService.findById(id);
+
+      if (!user) {
+        res.status(404).json({ message: 'User not found' });
+        return;
+      }
+
+      const dto: UserDTO = {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      };
+
+      res.json(dto);
+    } catch (error) {
+      logger.error('Failed to get user', { error });
+      next(error);
+    }
+  }
+
+  async createUser(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const input = validateUserInput(req.body);
+      const user = await this.userService.create(input);
+      res.status(201).json(user);
+    } catch (error) {
+      logger.warn('Failed to create user', { error });
+      next(error);
+    }
+  }
+}`,
+
+  'bad-html': `<!DOCTYPE html>
+<html>
+<head>
+  <title>My App</title>
+  <script>
+    const API_KEY = "sk-proj-abc123def456ghi789jkl012mno345";
+    var PASSWORD = "admin123!@#";
+    
+    function loadUserData() {
+      var userId = new URLSearchParams(window.location.search).get('id');
+      document.getElementById('content').innerHTML = '<div>' + userId + '</div>';
+      eval('var config = ' + localStorage.getitem('config'));
+    }
+    
+    function displayComment(comment) {
+      // XSS via innerHTML
+      document.getElementById('comments').innerHTML += comment;
+    }
+    
+    // 不一致缩进
+      function getUserName(user) {
+      return user.name
+        }
+    
+    // document.write - XSS风险
+    document.write('<script src="' + getScriptUrl() + '"><\/script>');
+  <\/script>
+</head>
+<body>
+  <div id="content"></div>
+  <div id="comments"></div>
+</body>
+</html>`
+};
+
+function loadSample(key) {
+  if (batchMode) {
+    batchFiles = [{ name: `示例: ${key}`, code: SAMPLES[key] }];
+    activeFileIndex = 0;
+    renderFileTabs();
+    renderTextareaPanels();
+    updateBatchLineNumbers();
+  } else {
+    codeInput.value = SAMPLES[key];
+    updateLineNumbers();
+  }
+  closeSampleDialog();
+  toast('已加载示例代码', 'success');
+  runCheck();
+}
+
+// ===== EXPORT =====
+function exportReport(format) {
+  if (!currentReport) { toast('请先进行一次体检', 'error'); return; }
+
+  let content;
+  if (format === 'json') {
+    content = JSON.stringify(currentReport, null, 2);
+    downloadFile('vibe-code-report.json', content, 'application/json');
+  } else {
+    const r = currentReport;
+    content = `╔══════════════════════════════════╗
+║   Vibe Code Checker 体检报告    ║
+╚══════════════════════════════════╝
+
+体检时间: ${new Date(r.timestamp).toLocaleString('zh-CN')}
+健康评分: ${r.totalScore}/100
+代码行数: ${r.lineCount}
+检测语言: ${r.detectedLangs.join(', ')}
+
+--- 维度评分 ---
+幻觉检测: ${r.hScore}/100
+安全检查: ${r.sScore}/100
+风格一致: ${r.styleScore}/100
+代码统一: ${r.consistScore}/100
+死代码率: ${r.deadScore}/100
+
+--- 问题列表 (${r.issues.length} 项) ---
+${r.issues.map((i, idx) => `${idx+1}. [${i.severity.toUpperCase()}] ${i.title}
+   说明: ${i.desc}
+   ${i.location ? '位置: ' + i.location : ''}`).join('\n\n')}
+
+--- 问题统计 ---
+🧠 幻觉风险: ${r.hCount}
+🔒 安全问题: ${r.sCount}
+🎨 风格问题: ${r.styleCount}
+`;
+    downloadFile('vibe-code-report.txt', content, 'text/plain');
+  }
+  toast('报告已导出', 'success');
+}
+
+function copyReport() {
+  if (!currentReport) { toast('请先进行一次体检', 'error'); return; }
+  const r = currentReport;
+  const text = `Vibe Code Checker 体检报告 - ${r.totalScore}/100
+${r.issues.map(i => `• [${i.severity}] ${i.title}: ${i.desc}`).join('\n')}`;
+  navigator.clipboard.writeText(text).then(() => {
+    toast('报告已复制到剪贴板', 'success');
+  });
+}
+
+function downloadFile(filename, content, mime) {
+  const blob = new Blob([content], {type: mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ===== CLEAR =====
+function clearAll() {
+  if (batchMode) {
+    batchFiles = [{ name: '文件 1', code: '' }];
+    activeFileIndex = 0;
+    renderFileTabs();
+    renderTextareaPanels();
+  } else {
+    codeInput.value = '';
+  }
+  currentReport = null;
+  allIssues = [];
+  batchReports = [];
+  document.getElementById('resultsPanel').classList.remove('visible');
+  document.getElementById('batchResultsSection')?.classList.remove('visible');
+  updateLineNumbers();
+  toast('已清空', 'success');
+}
+
+// ===== DISPLAY BATCH RESULTS =====
+function displayBatchResults(reports) {
+  let section = document.getElementById('batchResultsSection');
+  if (!section) {
+    // Create batch results section after results panel
+    const panel = document.getElementById('resultsPanel');
+    section = document.createElement('div');
+    section.id = 'batchResultsSection';
+    section.className = 'card batch-results-section visible';
+    panel.parentNode.insertBefore(section, panel.nextSibling);
+  } else {
+    section.classList.add('visible');
+  }
+
+  const avgScore = Math.round(reports.reduce((s, r) => s + r.totalScore, 0) / reports.length);
+  const totalIssues = reports.reduce((s, r) => s + r.issues.length, 0);
+
+  let highCount = 0, mediumCount = 0, lowCount = 0, infoCount = 0;
+  reports.forEach(r => {
+    r.issues.forEach(i => {
+      if (i.severity === 'high') highCount++;
+      else if (i.severity === 'medium') mediumCount++;
+      else if (i.severity === 'low') lowCount++;
+      else infoCount++;
+    });
+  });
+
+  section.innerHTML = `
+    <div class="card-header">
+      <span class="icon">📊</span>
+      <h2>批量检测结果对比 — ${reports.length} 个文件</h2>
+      <span class="badge badge-pro" style="margin-left:auto">平均 ${avgScore} 分 · 共 ${totalIssues} 个问题</span>
+    </div>
+
+    <div class="batch-summary">
+      <div class="stat-card" style="border-color:rgba(0,180,216,0.3)">
+        <div class="val" style="color:var(--primary)">${reports.length}</div>
+        <div class="lbl">检测文件数</div>
+      </div>
+      <div class="stat-card" style="border-color:rgba(46,204,113,0.3)">
+        <div class="val" style="color:var(--green)">${avgScore}</div>
+        <div class="lbl">平均健康分</div>
+      </div>
+      <div class="stat-card" style="border-color:rgba(231,76,60,0.3)">
+        <div class="val" style="color:${highCount > 0 ? 'var(--red)' : 'var(--text2)'}">${highCount}</div>
+        <div class="lbl">高危问题</div>
+      </div>
+      <div class="stat-card" style="border-color:rgba(230,126,34,0.3)">
+        <div class="val" style="color:${mediumCount > 0 ? 'var(--orange)' : 'var(--text2)'}">${mediumCount}</div>
+        <div class="lbl">中危问题</div>
+      </div>
+      <div class="stat-card" style="border-color:rgba(241,196,15,0.3)">
+        <div class="val" style="color:${lowCount > 0 ? 'var(--yellow)' : 'var(--text2)'}">${lowCount}</div>
+        <div class="lbl">低危问题</div>
+      </div>
+    </div>
+
+    <div style="overflow-x:auto">
+      <table class="batch-comparison-table">
+        <thead>
+          <tr>
+            <th>文件名</th>
+            <th>总分</th>
+            <th>语言</th>
+            <th>行数</th>
+            <th>🧠 幻觉</th>
+            <th>🔒 安全</th>
+            <th>🎨 风格</th>
+            <th>💀 死代码</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${reports.map((r, i) => {
+            let badgeCls = r.totalScore >= 80 ? 'batch-score-good' : r.totalScore >= 60 ? 'batch-score-warn' : 'batch-score-bad';
+            return `
+              <tr>
+                <td><strong>${r._fileName || '文件 '+(i+1)}</strong></td>
+                <td><span class="batch-score-badge ${badgeCls}">${r.totalScore}</span></td>
+                <td>${r.detectedLangs.join(', ')}</td>
+                <td>${r.lineCount}</td>
+                <td>${r.hCount}</td>
+                <td>${r.sCount}</td>
+                <td>${r.styleCount}</td>
+                <td>${r.issues.filter(x => x.category === 'dead').length}</td>
+                <td>
+                  <button class="btn btn-ghost" style="font-size:11px;padding:3px 10px" onclick="viewFileReport(${i})">查看详情</button>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="export-actions" style="margin-top:16px">
+      <button class="btn btn-secondary btn-sm" onclick="exportBatchReport('json')">⬇ 导出 JSON (批量)</button>
+      <button class="btn btn-secondary btn-sm" onclick="exportBatchReport('text')">⬇ 导出 文本 (批量)</button>
+      <button class="btn btn-secondary btn-sm" onclick="copyBatchReport()">📋 复制批量报告</button>
+    </div>
+  `;
+}
+
+function viewFileReport(index) {
+  if (!batchReports[index]) return;
+  currentReport = batchReports[index];
+  allIssues = [...batchReports[index].issues];
+  displayReport(batchReports[index]);
+  toast(`已查看: ${batchReports[index]._fileName || '文件 '+(index+1)}`, 'success');
+}
+
+function exportBatchReport(format) {
+  if (!batchReports || batchReports.length === 0) { toast('请先进行批量检测', 'error'); return; }
+  if (format === 'json') {
+    const content = JSON.stringify(batchReports.map(r => {
+      const { _fileName, _fileIndex, ...rest } = r;
+      return { fileName: _fileName, ...rest };
+    }), null, 2);
+    downloadFile('vibe-code-batch-report.json', content, 'application/json');
+  } else {
+    let content = `╔══════════════════════════════════╗
+║ Vibe Code Checker 批量体检报告  ║
+╚══════════════════════════════════╝
+
+检测时间: ${new Date().toLocaleString('zh-CN')}
+检测文件数: ${batchReports.length}
+
+--- 文件对比 ---
+${batchReports.map((r, i) =>
+  `${r._fileName || '文件 '+(i+1)}:
+  总分: ${r.totalScore}/100 | 行数: ${r.lineCount} | 语言: ${r.detectedLangs.join(',')}
+  🧠幻觉: ${r.hCount} | 🔒安全: ${r.sCount} | 🎨风格: ${r.styleCount}
+`).join('\n')}
+
+--- 问题汇总 (${batchReports.reduce((s,r)=>s+r.issues.length,0)} 项) ---
+${batchReports.flatMap((r, fi) =>
+  r.issues.map((i, ii) => `[${r._fileName || '文件'+(fi+1)}] ${ii+1}. [${i.severity.toUpperCase()}] ${i.title}: ${i.desc}`)
+).join('\n')}
+`;
+    downloadFile('vibe-code-batch-report.txt', content, 'text/plain');
+  }
+  toast('批量报告已导出', 'success');
+}
+
+function copyBatchReport() {
+  if (!batchReports || batchReports.length === 0) { toast('请先进行批量检测', 'error'); return; }
+  const text = `Vibe Code Checker 批量检测 - ${batchReports.length} 个文件
+${batchReports.map((r, i) =>
+  `${r._fileName || '文件'+(i+1)}: ${r.totalScore}/100 (🧠${r.hCount}/🔒${r.sCount}/🎨${r.styleCount})`
+).join('\n')}`;
+  navigator.clipboard.writeText(text).then(() => {
+    toast('批量报告已复制到剪贴板', 'success');
+  });
+}
+
+// ===== TOAST =====
+let toastTimer;
+function toast(msg, type) {
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  container.appendChild(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), 2500);
+}
+
+// Close sample dialog on backdrop click
+document.getElementById('sampleDialog').addEventListener('click', function(e) {
+  if (e.target === this) closeSampleDialog();
+});
+
+// Keyboard shortcut: Ctrl+Enter to run check
+document.addEventListener('keydown', function(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault();
+    if (batchMode) saveCurrentFileCode();
+    runCheck();
+  }
+});
+
+// Initial line numbers
+updateLineNumbers();
+</script>
+</body>
+</html>
